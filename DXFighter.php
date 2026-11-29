@@ -287,8 +287,21 @@ class DXFighter {
   public function toString($return = TRUE) {
     $output = array();
     array_push($output, 999, "DXFighter");
-    foreach ($this->sections as $section) {
-      $output[] = $this->{$section}->render();
+    // PHP 8.5+ warns when NAN becomes a string. The "NAN" it writes is refused
+    // by assertValidGroupValues() below, which names the entity, so drop only
+    // that warning and pass every other one on.
+    $previous = set_error_handler(function ($level, $message, ...$rest) use (&$previous) {
+      if (strpos($message, 'NAN value was coerced') !== false) {
+        return true;
+      }
+      return $previous ? $previous($level, $message, ...$rest) : false;
+    }, E_WARNING);
+    try {
+      foreach ($this->sections as $section) {
+        $output[] = $this->{$section}->render();
+      }
+    } finally {
+      restore_error_handler();
     }
     array_push($output, 0, "EOF");
     $outputString = implode(PHP_EOL, $output);
