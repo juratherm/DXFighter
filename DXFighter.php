@@ -463,6 +463,14 @@ class DXFighter {
       throw new \Exception('The path to the file is either invalid or the file is empty');
     }
     $content = file_get_contents($path);
+    // Files before AC1021 (R2007) and every file saveAs() writes are Windows-1252
+    // ponytail: assumes 1252 for any non-UTF-8 file; read $DWGCODEPAGE when other code pages turn up
+    if (preg_match('//u', $content) !== 1) {
+      $content = iconv('WINDOWS-1252', 'UTF-8', $content);
+      if ($content === false) {
+        throw new \UnexpectedValueException('The file is neither UTF-8 nor Windows-1252: ' . $path);
+      }
+    }
     $lines = preg_split ('/$\R?^/m', $content);
     $values = [];
     for ($i = 0; $i + 1 < count($lines); $i++) {
@@ -593,6 +601,7 @@ class DXFighter {
         switch ($value['value']) {
           case 'BLOCK':
             $block = [];
+            $entitiesSection = [];
             break;
           case 'ENDBLK':
             $blockEntity = new Block($block[2]);
@@ -814,7 +823,8 @@ class DXFighter {
         }
         foreach($data['points'] as $point) {
           $bulge = isset($point[42]) ? $point[42] : 0;
-          $polyline->addPoint([$point[10], $point[20], $point[30]], $bulge);
+          // LWPOLYLINE vertices are 2D and carry no group code 30
+          $polyline->addPoint([$point[10], $point[20], $point[30] ?? 0], $bulge);
         }
         $polyline->move($move);
         $polyline->rotate($rotate);
